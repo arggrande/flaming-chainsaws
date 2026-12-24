@@ -2,6 +2,12 @@
 
 export type ColumnRole = 'todo' | 'active' | 'done';
 
+export interface PrView {
+  url: string;
+  number: number;
+  repository: string | null;
+}
+
 export interface CardView {
   id: number;
   title: string;
@@ -16,6 +22,7 @@ export interface CardView {
   sprint: string | null;
   assignee: string | null;
   sessionCount: number;
+  prs: PrView[];
   lastActivity: number | null;
   sortOrder: number;
 }
@@ -53,6 +60,7 @@ export interface SessionView {
   createdAt: number | null;
   lastModified: number;
   linkSource: 'auto' | 'manual' | null;
+  prs: PrView[];
   resumeCommand: string;
   openUrl: string | null;
 }

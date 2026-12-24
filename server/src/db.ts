@@ -56,6 +56,21 @@ CREATE TABLE IF NOT EXISTS session_state (
   dismissed_at           INTEGER
 ) STRICT;
 
+-- Pull requests a session recorded in its transcript, and the transcript time they were read at.
+CREATE TABLE IF NOT EXISTS session_pr (
+  session_id TEXT NOT NULL,
+  url        TEXT NOT NULL,
+  number     INTEGER NOT NULL,
+  repository TEXT,
+  linked_at  INTEGER,
+  PRIMARY KEY (session_id, url)
+) STRICT;
+
+CREATE TABLE IF NOT EXISTS session_pr_scan (
+  session_id    TEXT PRIMARY KEY,
+  scanned_mtime INTEGER NOT NULL
+) STRICT;
+
 CREATE TABLE IF NOT EXISTS meta (
   key   TEXT PRIMARY KEY,
   value TEXT NOT NULL

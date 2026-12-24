@@ -22,6 +22,8 @@
   --mid-text: #7a4408;
   --high-bg: #f9d6d6;
   --high-text: #8f2525;
+  --pr-bg: #e6dcf7;
+  --pr-text: #4b2a8a;
   font-family: 'Segoe UI', system-ui, sans-serif;
   font-size: 14px;
   line-height: 1.4;
@@ -51,6 +53,8 @@
     --mid-text: #f7d2a4;
     --high-bg: #552b2e;
     --high-text: #f5bcbc;
+    --pr-bg: #3d3260;
+    --pr-text: #d6c8f7;
   }
 }
 
@@ -302,6 +306,42 @@ a.key:hover {
   justify-content: space-between;
   align-items: center;
   font-size: 12px;
+}
+
+.card-counts {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  flex-wrap: wrap;
+}
+
+/* Pull requests a session worked on: an icon and the number, linking to the pull request. */
+.prs {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  flex-wrap: wrap;
+}
+
+.pr {
+  display: inline-flex;
+  align-items: center;
+  gap: 3px;
+  border-radius: 10px;
+  padding: 1px 7px;
+  font-size: 12px;
+  font-weight: 600;
+  background: var(--pr-bg);
+  color: var(--pr-text);
+  text-decoration: none;
+}
+
+a.pr:hover {
+  outline: 1px solid var(--pr-text);
+}
+
+.session .prs {
+  margin-top: 6px;
 }
 
 /* Session count badge: grey for none, pastel green for 1 to 3 sessions, orange for 4 to 7, red for 8 or more. */

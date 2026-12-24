@@ -1,6 +1,7 @@
 import type { DatabaseSync } from 'node:sqlite';
 import type { StatusCategory } from './columns.ts';
 import type { LinkSource, SessionMeta } from './linker.ts';
+import type { PrLink } from './prLinks.ts';
 
 export interface SessionRow extends SessionMeta {
   createdAt: number | null;
@@ -77,6 +78,13 @@ const toIssue = (r: Row): JiraIssue => ({
   assignee: r.assignee as string | null,
   statusChangedAt: r.status_changed_at as number | null,
   fetchedAt: r.fetched_at as number,
+});
+
+const toPr = (r: Row): PrLink => ({
+  url: r.url as string,
+  number: r.number as number,
+  repository: r.repository as string | null,
+  linkedAt: r.linked_at as number | null,
 });
 
 const CARD_COLUMNS: Record<keyof CardPatch, string> = {
@@ -238,6 +246,55 @@ export class Store {
       )
       .all();
     return new Map(rows.map((r) => [r.card_id as number, { count: r.n as number, lastActivity: r.last as number }]));
+  }
+
+  // pull requests
+
+  /** The transcript time each session's pull requests were last read at. */
+  prScanState(): Map<string, number> {
+    const rows = this.db.prepare('SELECT session_id, scanned_mtime FROM session_pr_scan').all();
+    return new Map(rows.map((r) => [r.session_id as string, r.scanned_mtime as number]));
+  }
+
+  replacePrs(sessionId: string, prs: PrLink[], scannedMtime: number): void {
+    const insert = this.db.prepare('INSERT OR REPLACE INTO session_pr (session_id, url, number, repository, linked_at) VALUES (?, ?, ?, ?, ?)');
+    this.transaction(() => {
+      this.db.prepare('DELETE FROM session_pr WHERE session_id = ?').run(sessionId);
+      for (const pr of prs) insert.run(sessionId, pr.url, pr.number, pr.repository, pr.linkedAt);
+      this.db
+        .prepare('INSERT INTO session_pr_scan (session_id, scanned_mtime) VALUES (?, ?) ON CONFLICT(session_id) DO UPDATE SET scanned_mtime = excluded.scanned_mtime')
+        .run(sessionId, scannedMtime);
+    });
+  }
+
+  /** Every session's pull requests, oldest first. */
+  prsBySession(): Map<string, PrLink[]> {
+    const rows = this.db.prepare('SELECT * FROM session_pr ORDER BY linked_at, number').all();
+    const out = new Map<string, PrLink[]>();
+    for (const r of rows) {
+      const list = out.get(r.session_id as string) ?? [];
+      list.push(toPr(r));
+      out.set(r.session_id as string, list);
+    }
+    return out;
+  }
+
+  /** The distinct pull requests across each card's sessions, oldest first. */
+  prsByCard(): Map<number, PrLink[]> {
+    const rows = this.db
+      .prepare(
+        `SELECT l.card_id, p.url, p.number, p.repository, max(p.linked_at) AS linked_at
+         FROM session_pr p JOIN session_link l ON l.session_id = p.session_id
+         GROUP BY l.card_id, p.url ORDER BY linked_at, p.number`,
+      )
+      .all();
+    const out = new Map<number, PrLink[]>();
+    for (const r of rows) {
+      const list = out.get(r.card_id as number) ?? [];
+      list.push(toPr(r));
+      out.set(r.card_id as number, list);
+    }
+    return out;
   }
 
   // jira

@@ -1,5 +1,6 @@
 import { useState, type DragEvent } from 'react';
 import { ago, sessionLevel } from './format.ts';
+import { PrLinks } from './Prs.tsx';
 import type { BoardView, CardView, ColumnView } from './types.ts';
 
 export const CARD_MIME = 'application/x-session-board-card';
@@ -107,8 +108,11 @@ function CardTile({ card, onOpen, onLinkSession }: { card: CardView; onOpen: () 
           {card.title}
         </button>
         <span className="card-foot">
-          <span className={`sessions ${sessionLevel(card.sessionCount)}`}>
-            {card.sessionCount} {card.sessionCount === 1 ? 'session' : 'sessions'}
+          <span className="card-counts">
+            <span className={`sessions ${sessionLevel(card.sessionCount)}`}>
+              {card.sessionCount} {card.sessionCount === 1 ? 'session' : 'sessions'}
+            </span>
+            <PrLinks prs={card.prs} limit={3} />
           </span>
           {card.lastActivity !== null && <span className="muted">{ago(card.lastActivity)}</span>}
         </span>

@@ -3,9 +3,20 @@ import type { BoardConfig, ColumnRole } from './config.ts';
 import { knownProjects } from './indexer.ts';
 import type { JiraState } from './jiraSync.ts';
 import { decideLink, projectOfKey, type LinkSource } from './linker.ts';
+import type { PrLink } from './prLinks.ts';
 import type { Card, JiraIssue, SessionRow, Store } from './repos.ts';
 
 const DAY = 24 * 60 * 60 * 1000;
+
+/** A pull request shown on a card or a session. */
+export interface PrView {
+  url: string;
+  number: number;
+  repository: string | null;
+}
+
+const viewPrs = (prs: PrLink[] | undefined): PrView[] =>
+  (prs ?? []).map(({ url, number, repository }) => ({ url, number, repository }));
 
 export interface CardView {
   id: number;
@@ -24,6 +35,8 @@ export interface CardView {
   sprint: string | null;
   assignee: string | null;
   sessionCount: number;
+  /** Distinct pull requests across the card's sessions, oldest first. */
+  prs: PrView[];
   lastActivity: number | null;
   sortOrder: number;
 }
@@ -54,6 +67,8 @@ export interface SessionView {
   createdAt: number | null;
   lastModified: number;
   linkSource: LinkSource | null;
+  /** Pull requests the session created or worked on, oldest first. */
+  prs: PrView[];
   resumeCommand: string;
   /** Opens the session in the Claude desktop app, or null if the id is not one the app accepts. */
   openUrl: string | null;
@@ -81,6 +96,7 @@ function viewCard(
   card: Card,
   issue: JiraIssue | null,
   stats: { count: number; lastActivity: number } | undefined,
+  prs: PrLink[] | undefined,
   cfg: BoardConfig,
   now: number,
 ): DescribedCard {
@@ -121,6 +137,7 @@ function viewCard(
       sprint: issue?.sprint ?? null,
       assignee: issue?.assignee ?? null,
       sessionCount: stats?.count ?? 0,
+      prs: viewPrs(prs),
       lastActivity: stats?.lastActivity ?? null,
       sortOrder: card.sortOrder,
   };
@@ -131,17 +148,18 @@ const issuesByKey = (store: Store): Map<string, JiraIssue> => new Map(store.list
 /** One card, whether or not the board would show it. Used by card detail and search. */
 export function describeCard(store: Store, cfg: BoardConfig, card: Card, now: number): DescribedCard {
   const issue = card.jiraKey ? store.getIssue(card.jiraKey) : null;
-  return viewCard(card, issue, store.sessionStatsByCard().get(card.id), cfg, now);
+  return viewCard(card, issue, store.sessionStatsByCard().get(card.id), store.prsByCard().get(card.id), cfg, now);
 }
 
 export function buildBoard(store: Store, cfg: BoardConfig, now: number, jira: JiraState): BoardView {
   const issues = issuesByKey(store);
   const stats = store.sessionStatsByCard();
+  const prs = store.prsByCard();
   const columns: ColumnView[] = cfg.columns.map((c) => ({ ...c, cards: [] }));
   const byId = new Map(columns.map((c) => [c.id, c]));
 
   for (const card of store.listCards()) {
-    const { hidden, ...view } = viewCard(card, card.jiraKey ? (issues.get(card.jiraKey) ?? null) : null, stats.get(card.id), cfg, now);
+    const { hidden, ...view } = viewCard(card, card.jiraKey ? (issues.get(card.jiraKey) ?? null) : null, stats.get(card.id), prs.get(card.id), cfg, now);
     if (hidden === null) byId.get(view.columnId)!.cards.push(view);
   }
   for (const column of columns) column.cards.sort((a, b) => a.sortOrder - b.sortOrder || a.id - b.id);
@@ -162,7 +180,7 @@ export function buildBoard(store: Store, cfg: BoardConfig, now: number, jira: Ji
 /** Quotes a path for PowerShell. */
 const quote = (path: string): string => `'${path.replace(/'/g, "''")}'`;
 
-export function viewSession(session: SessionRow, linkSource: LinkSource | null): SessionView {
+export function viewSession(session: SessionRow, linkSource: LinkSource | null, prs?: PrLink[]): SessionView {
   const resume = `claude --resume ${session.sessionId}`;
   return {
     sessionId: session.sessionId,
@@ -173,6 +191,7 @@ export function viewSession(session: SessionRow, linkSource: LinkSource | null):
     createdAt: session.createdAt,
     lastModified: session.lastModified,
     linkSource,
+    prs: viewPrs(prs),
     resumeCommand: session.cwd ? `Set-Location ${quote(session.cwd)}; ${resume}` : resume,
     openUrl: desktopOpenUrl(session.sessionId),
   };
@@ -193,6 +212,7 @@ export function buildInbox(
   const cards = store.listCards();
   const cardIdByKey = new Map(cards.filter((c) => c.jiraKey).map((c) => [c.jiraKey!, c.id]));
   const projects = knownProjects(store, cfg);
+  const prs = store.prsBySession();
   const q = options.query?.trim().toLowerCase() ?? '';
 
   const matching = inboxSessions(store, cfg, now).filter(
@@ -202,12 +222,13 @@ export function buildInbox(
   const items = matching.slice(0, options.limit ?? 50).map((s) => {
     const decision = decideLink(s, { cardKeys: new Set(cardIdByKey.keys()), knownProjects: projects, now, inboxWindowDays: cfg.inboxWindowDays });
     const keys = decision.kind === 'inbox' ? decision.suggestions : decision.kind === 'auto' ? [decision.key] : [];
-    return { ...viewSession(s, null), suggestions: keys.map((key) => ({ key, cardId: cardIdByKey.get(key) ?? null })) };
+    return { ...viewSession(s, null, prs.get(s.sessionId)), suggestions: keys.map((key) => ({ key, cardId: cardIdByKey.get(key) ?? null })) };
   });
   return { total: matching.length, items };
 }
 
 export function cardSessions(store: Store, cardId: number): SessionView[] {
   const sources = store.linkSources();
-  return store.sessionsForCard(cardId).map((s) => viewSession(s, sources.get(s.sessionId) ?? null));
+  const prs = store.prsBySession();
+  return store.sessionsForCard(cardId).map((s) => viewSession(s, sources.get(s.sessionId) ?? null, prs.get(s.sessionId)));
 }

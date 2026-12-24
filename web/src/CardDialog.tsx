@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState, type FormEvent } from 'react';
 import { api } from './api.ts';
 import { ago, dateTime, sessionLabel } from './format.ts';
+import { PrLinks } from './Prs.tsx';
 import type { BoardView, CardDetail, SessionView } from './types.ts';
 
 interface CardDialogProps {
@@ -178,6 +179,7 @@ function SessionRow({ session, run }: { session: SessionView; run: CardDialogPro
         <span title={dateTime(session.lastModified)}>{ago(session.lastModified)}</span>
         <span>{session.linkSource === 'auto' ? 'linked automatically' : 'linked by hand'}</span>
       </div>
+      <PrLinks prs={session.prs} />
       <code className="command">{session.resumeCommand}</code>
       <div className="actions">
         {session.openUrl && (

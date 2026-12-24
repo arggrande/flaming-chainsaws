@@ -7,6 +7,7 @@ import { openDb } from './db.ts';
 import { runIndex } from './indexer.ts';
 import { credentialsFromEnv, JiraClient } from './jira.ts';
 import { jiraState, runJiraSync } from './jiraSync.ts';
+import { scanPrLinks, TranscriptPrSource } from './prLinks.ts';
 import { Store } from './repos.ts';
 import { SdkSessionSource } from './sessionSource.ts';
 
@@ -46,12 +47,18 @@ function every(ms: number, name: string, task: () => Promise<void>): () => Promi
 const cfg = readConfig();
 const store = new Store(openDb(join(dataDir(), 'board.db')));
 const source = new SdkSessionSource();
+const prSource = new TranscriptPrSource();
 const credentials = credentialsFromEnv();
 const jira = credentials ? new JiraClient({ baseUrl: cfg.jiraBaseUrl, credentials, sprintField: cfg.sprintField }) : null;
 
 const index = every(INDEX_EVERY_MS, 'index', async () => {
   const result = await runIndex(store, source, cfg, Date.now());
   if (result.autoLinked > 0) console.log(`[index] linked ${result.autoLinked} session(s) to cards`);
+});
+// Reads only transcripts that changed since the last pass. The first pass reads them all, so it is not awaited at start.
+const scanPrs = every(INDEX_EVERY_MS, 'prs', async () => {
+  const read = await scanPrLinks(store, prSource, store.allSessions());
+  if (read > 0) console.log(`[prs] read ${read} transcript(s) for pull requests`);
 });
 const syncJira = every(JIRA_EVERY_MS, 'jira', async () => {
   if (!jira) return;
@@ -83,6 +90,7 @@ if (existsSync(join(webDist, 'index.html'))) {
 }
 
 await index();
+void scanPrs();
 void syncJira();
 
 const shutdown = async () => {
