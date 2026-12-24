@@ -71,6 +71,13 @@ CREATE TABLE IF NOT EXISTS session_pr_scan (
   scanned_mtime INTEGER NOT NULL
 ) STRICT;
 
+-- The last state read from GitHub for a pull request. A null state means the read failed.
+CREATE TABLE IF NOT EXISTS pr_status (
+  url        TEXT PRIMARY KEY,
+  state      TEXT,
+  checked_at INTEGER NOT NULL
+) STRICT;
+
 CREATE TABLE IF NOT EXISTS meta (
   key   TEXT PRIMARY KEY,
   value TEXT NOT NULL

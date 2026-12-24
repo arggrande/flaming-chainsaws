@@ -8,11 +8,13 @@ import { runIndex } from './indexer.ts';
 import { credentialsFromEnv, JiraClient } from './jira.ts';
 import { jiraState, runJiraSync } from './jiraSync.ts';
 import { scanPrLinks, TranscriptPrSource } from './prLinks.ts';
+import { GhPrStatusSource, PrStatusUnavailable, refreshPrStatuses } from './prStatus.ts';
 import { Store } from './repos.ts';
 import { SdkSessionSource } from './sessionSource.ts';
 
 const INDEX_EVERY_MS = 60_000;
 const JIRA_EVERY_MS = 5 * 60_000;
+const PR_STATUS_EVERY_MS = 60_000;
 
 function readConfig(): BoardConfig {
   try {
@@ -48,6 +50,8 @@ const cfg = readConfig();
 const store = new Store(openDb(join(dataDir(), 'board.db')));
 const source = new SdkSessionSource();
 const prSource = new TranscriptPrSource();
+const prStatusSource = new GhPrStatusSource();
+let prStatusOff = false;
 const credentials = credentialsFromEnv();
 const jira = credentials ? new JiraClient({ baseUrl: cfg.jiraBaseUrl, credentials, sprintField: cfg.sprintField }) : null;
 
@@ -59,6 +63,18 @@ const index = every(INDEX_EVERY_MS, 'index', async () => {
 const scanPrs = every(INDEX_EVERY_MS, 'prs', async () => {
   const read = await scanPrLinks(store, prSource, store.allSessions());
   if (read > 0) console.log(`[prs] read ${read} transcript(s) for pull requests`);
+  void refreshPrs();
+});
+// Each pass reads only the pull requests on cards that are due a check; see prStatus.ts for how often that is.
+const refreshPrs = every(PR_STATUS_EVERY_MS, 'pr status', async () => {
+  if (prStatusOff) return;
+  try {
+    await refreshPrStatuses(store, prStatusSource, Date.now());
+  } catch (e) {
+    if (!(e instanceof PrStatusUnavailable)) throw e;
+    prStatusOff = true;
+    console.error(`[pr status] ${e.message}`);
+  }
 });
 const syncJira = every(JIRA_EVERY_MS, 'jira', async () => {
   if (!jira) return;

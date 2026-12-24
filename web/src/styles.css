@@ -79,6 +79,18 @@ h1 {
   font-size: 18px;
 }
 
+.brand {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.logo {
+  flex-shrink: 0;
+  /* Mirrored so the flaming bar leads and the saw body sits next to the title. */
+  transform: scaleX(-1);
+}
+
 h2 {
   font-size: 13px;
   text-transform: uppercase;
@@ -336,8 +348,32 @@ a.key:hover {
   text-decoration: none;
 }
 
+/* Pull request state, in GitHub's colours: green open, grey draft, purple merged, red closed. */
+.pr.open {
+  background: var(--low-bg);
+  color: var(--low-text);
+}
+
+.pr.draft {
+  background: var(--none-bg);
+  color: var(--none-text);
+}
+
+.pr.closed {
+  background: var(--high-bg);
+  color: var(--high-text);
+}
+
+/* State not read yet, or not readable: an outline with no fill. */
+.pr.unknown,
+.pr.more {
+  background: none;
+  color: var(--muted);
+  box-shadow: inset 0 0 0 1px var(--border);
+}
+
 a.pr:hover {
-  outline: 1px solid var(--pr-text);
+  outline: 1px solid currentColor;
 }
 
 .session .prs {
@@ -356,6 +392,12 @@ a.pr:hover {
   font-weight: 600;
   background: var(--low-bg);
   color: var(--low-text);
+}
+
+/* The same badge beside the Sessions heading in the card dialog. */
+h3 .sessions {
+  font-size: 12px;
+  margin-left: 4px;
 }
 
 .sessions.mid {

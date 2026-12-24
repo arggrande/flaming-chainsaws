@@ -4,6 +4,7 @@ import { Board } from './Board.tsx';
 import { CardDialog } from './CardDialog.tsx';
 import { ago, dateTime } from './format.ts';
 import { Inbox } from './Inbox.tsx';
+import { Logo } from './Logo.tsx';
 import type { BoardView, DescribedCard, JiraState } from './types.ts';
 
 const REFRESH_MS = 15_000;
@@ -107,7 +108,10 @@ export function App() {
   return (
     <div className={`app${inboxOpen ? ' with-inbox' : ''}`}>
       <header className="top">
-        <h1>Flaming chainsaws</h1>
+        <h1 className="brand">
+          <Logo />
+          Flaming chainsaws
+        </h1>
         <div className="filter" role="group" aria-label="Filter cards by project">
           <button type="button" className="button" aria-pressed={active.length === 0} onClick={() => setFilter([])}>
             All <span className="count">{allCards.length}</span>

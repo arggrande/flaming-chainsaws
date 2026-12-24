@@ -138,7 +138,7 @@ describe('pull requests on the board', () => {
       session('c'),
     ]);
 
-    const view = (n: number) => ({ url: pr(n).url, number: n, repository: 'example/widgets' });
+    const view = (n: number) => ({ url: pr(n).url, number: n, repository: 'example/widgets', state: null });
     const board = buildBoard(store, defaultConfig, now, { state: 'unconfigured' });
     const tile = board.columns.flatMap((c) => c.cards).find((c) => c.id === card.id)!;
     expect(tile.prs).toEqual([view(1), view(2)]);

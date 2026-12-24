@@ -4,6 +4,7 @@ import { knownProjects } from './indexer.ts';
 import type { JiraState } from './jiraSync.ts';
 import { decideLink, projectOfKey, type LinkSource } from './linker.ts';
 import type { PrLink } from './prLinks.ts';
+import type { PrState } from './prStatus.ts';
 import type { Card, JiraIssue, SessionRow, Store } from './repos.ts';
 
 const DAY = 24 * 60 * 60 * 1000;
@@ -13,10 +14,12 @@ export interface PrView {
   url: string;
   number: number;
   repository: string | null;
+  /** Open, draft, merged or closed as last read from GitHub; null when it has not been or cannot be read. */
+  state: PrState | null;
 }
 
-const viewPrs = (prs: PrLink[] | undefined): PrView[] =>
-  (prs ?? []).map(({ url, number, repository }) => ({ url, number, repository }));
+const viewPrs = (prs: PrLink[] | undefined, states: Map<string, PrState>): PrView[] =>
+  (prs ?? []).map(({ url, number, repository }) => ({ url, number, repository, state: states.get(url) ?? null }));
 
 export interface CardView {
   id: number;
@@ -97,6 +100,7 @@ function viewCard(
   issue: JiraIssue | null,
   stats: { count: number; lastActivity: number } | undefined,
   prs: PrLink[] | undefined,
+  prStates: Map<string, PrState>,
   cfg: BoardConfig,
   now: number,
 ): DescribedCard {
@@ -137,7 +141,7 @@ function viewCard(
       sprint: issue?.sprint ?? null,
       assignee: issue?.assignee ?? null,
       sessionCount: stats?.count ?? 0,
-      prs: viewPrs(prs),
+      prs: viewPrs(prs, prStates),
       lastActivity: stats?.lastActivity ?? null,
       sortOrder: card.sortOrder,
   };
@@ -148,18 +152,19 @@ const issuesByKey = (store: Store): Map<string, JiraIssue> => new Map(store.list
 /** One card, whether or not the board would show it. Used by card detail and search. */
 export function describeCard(store: Store, cfg: BoardConfig, card: Card, now: number): DescribedCard {
   const issue = card.jiraKey ? store.getIssue(card.jiraKey) : null;
-  return viewCard(card, issue, store.sessionStatsByCard().get(card.id), store.prsByCard().get(card.id), cfg, now);
+  return viewCard(card, issue, store.sessionStatsByCard().get(card.id), store.prsByCard().get(card.id), store.prStates(), cfg, now);
 }
 
 export function buildBoard(store: Store, cfg: BoardConfig, now: number, jira: JiraState): BoardView {
   const issues = issuesByKey(store);
   const stats = store.sessionStatsByCard();
   const prs = store.prsByCard();
+  const prStates = store.prStates();
   const columns: ColumnView[] = cfg.columns.map((c) => ({ ...c, cards: [] }));
   const byId = new Map(columns.map((c) => [c.id, c]));
 
   for (const card of store.listCards()) {
-    const { hidden, ...view } = viewCard(card, card.jiraKey ? (issues.get(card.jiraKey) ?? null) : null, stats.get(card.id), prs.get(card.id), cfg, now);
+    const { hidden, ...view } = viewCard(card, card.jiraKey ? (issues.get(card.jiraKey) ?? null) : null, stats.get(card.id), prs.get(card.id), prStates, cfg, now);
     if (hidden === null) byId.get(view.columnId)!.cards.push(view);
   }
   for (const column of columns) column.cards.sort((a, b) => a.sortOrder - b.sortOrder || a.id - b.id);
@@ -180,7 +185,12 @@ export function buildBoard(store: Store, cfg: BoardConfig, now: number, jira: Ji
 /** Quotes a path for PowerShell. */
 const quote = (path: string): string => `'${path.replace(/'/g, "''")}'`;
 
-export function viewSession(session: SessionRow, linkSource: LinkSource | null, prs?: PrLink[]): SessionView {
+export function viewSession(
+  session: SessionRow,
+  linkSource: LinkSource | null,
+  prs?: PrLink[],
+  prStates: Map<string, PrState> = new Map(),
+): SessionView {
   const resume = `claude --resume ${session.sessionId}`;
   return {
     sessionId: session.sessionId,
@@ -191,7 +201,7 @@ export function viewSession(session: SessionRow, linkSource: LinkSource | null, 
     createdAt: session.createdAt,
     lastModified: session.lastModified,
     linkSource,
-    prs: viewPrs(prs),
+    prs: viewPrs(prs, prStates),
     resumeCommand: session.cwd ? `Set-Location ${quote(session.cwd)}; ${resume}` : resume,
     openUrl: desktopOpenUrl(session.sessionId),
   };
@@ -213,6 +223,7 @@ export function buildInbox(
   const cardIdByKey = new Map(cards.filter((c) => c.jiraKey).map((c) => [c.jiraKey!, c.id]));
   const projects = knownProjects(store, cfg);
   const prs = store.prsBySession();
+  const prStates = store.prStates();
   const q = options.query?.trim().toLowerCase() ?? '';
 
   const matching = inboxSessions(store, cfg, now).filter(
@@ -222,7 +233,7 @@ export function buildInbox(
   const items = matching.slice(0, options.limit ?? 50).map((s) => {
     const decision = decideLink(s, { cardKeys: new Set(cardIdByKey.keys()), knownProjects: projects, now, inboxWindowDays: cfg.inboxWindowDays });
     const keys = decision.kind === 'inbox' ? decision.suggestions : decision.kind === 'auto' ? [decision.key] : [];
-    return { ...viewSession(s, null, prs.get(s.sessionId)), suggestions: keys.map((key) => ({ key, cardId: cardIdByKey.get(key) ?? null })) };
+    return { ...viewSession(s, null, prs.get(s.sessionId), prStates), suggestions: keys.map((key) => ({ key, cardId: cardIdByKey.get(key) ?? null })) };
   });
   return { total: matching.length, items };
 }
@@ -230,5 +241,6 @@ export function buildInbox(
 export function cardSessions(store: Store, cardId: number): SessionView[] {
   const sources = store.linkSources();
   const prs = store.prsBySession();
-  return store.sessionsForCard(cardId).map((s) => viewSession(s, sources.get(s.sessionId) ?? null, prs.get(s.sessionId)));
+  const prStates = store.prStates();
+  return store.sessionsForCard(cardId).map((s) => viewSession(s, sources.get(s.sessionId) ?? null, prs.get(s.sessionId), prStates));
 }

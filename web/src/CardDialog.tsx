@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState, type FormEvent, type MouseEvent } from 'react';
 import { api } from './api.ts';
-import { ago, dateTime, sessionLabel } from './format.ts';
+import { ago, dateTime, sessionLabel, sessionLevel } from './format.ts';
 import { PrLinks } from './Prs.tsx';
 import type { BoardView, CardDetail, SessionView } from './types.ts';
 
@@ -152,7 +152,7 @@ export function CardDialog({ cardId, board, version, run, onClose }: CardDialogP
           )}
 
           <h3>
-            Sessions <span className="count">{detail.sessions.length}</span>
+            Sessions <span className={`sessions ${sessionLevel(detail.sessions.length)}`}>{detail.sessions.length}</span>
           </h3>
           <ul className="session-list">
             {detail.sessions.map((s) => (

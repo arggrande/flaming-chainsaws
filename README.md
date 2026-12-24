@@ -93,7 +93,7 @@ The `claude://resume` link is not documented by Anthropic. It was read from the 
 
 When a session creates or works on a pull request, Claude Code records it in the session's transcript. The board reads those records and shows each pull request as a small numbered link: on the session in a card, and rolled up on the card itself (the first three, then a count).
 
-The Agent SDK's session list does not carry pull requests, so the server reads the transcript files under `~/.claude/projects` itself (or under `CLAUDE_CONFIG_DIR`, if that is set). It reads every transcript once after start, then only those that change. The records hold no status, so the board does not show whether a pull request is open or merged.
+The Agent SDK's session list does not carry pull requests, so the server reads the transcript files under `~/.claude/projects` itself (or under `CLAUDE_CONFIG_DIR`, if that is set). It reads every transcript once after start, then only those that change. The records hold no status, so the server asks GitHub for it through the GitHub CLI (`gh api`), and colours each link: green for open, grey for draft, purple for merged, red for closed. It only asks about pull requests on cards, rechecks open and draft ones every 5 minutes and closed ones hourly, and never rechecks a merged one. The board handles no GitHub token itself: it sees what your signed-in `gh` account can see. A pull request it cannot read, or any pull request when `gh` is not installed, is shown as an outline with no colour.
 
 ## Tests
 

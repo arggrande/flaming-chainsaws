@@ -2,6 +2,7 @@ import type { DatabaseSync } from 'node:sqlite';
 import type { StatusCategory } from './columns.ts';
 import type { LinkSource, SessionMeta } from './linker.ts';
 import type { PrLink } from './prLinks.ts';
+import type { PrState } from './prStatus.ts';
 
 export interface SessionRow extends SessionMeta {
   createdAt: number | null;
@@ -295,6 +296,33 @@ export class Store {
       out.set(r.card_id as number, list);
     }
     return out;
+  }
+
+  /** Each distinct pull request on a card's sessions, with the state last read for it. */
+  cardPrStatuses(): { url: string; state: PrState | null; checkedAt: number | null }[] {
+    return this.db
+      .prepare(
+        `SELECT DISTINCT p.url, s.state, s.checked_at
+         FROM session_pr p JOIN session_link l ON l.session_id = p.session_id
+         LEFT JOIN pr_status s ON s.url = p.url`,
+      )
+      .all()
+      .map((r) => ({ url: r.url as string, state: r.state as PrState | null, checkedAt: r.checked_at as number | null }));
+  }
+
+  setPrStatus(url: string, state: PrState | null, checkedAt: number): void {
+    this.db
+      .prepare(
+        `INSERT INTO pr_status (url, state, checked_at) VALUES (?, ?, ?)
+         ON CONFLICT(url) DO UPDATE SET state = excluded.state, checked_at = excluded.checked_at`,
+      )
+      .run(url, state, checkedAt);
+  }
+
+  /** The known state of every pull request that has one. */
+  prStates(): Map<string, PrState> {
+    const rows = this.db.prepare('SELECT url, state FROM pr_status WHERE state IS NOT NULL').all();
+    return new Map(rows.map((r) => [r.url as string, r.state as PrState]));
   }
 
   // jira

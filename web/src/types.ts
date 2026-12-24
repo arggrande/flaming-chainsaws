@@ -6,6 +6,7 @@ export interface PrView {
   url: string;
   number: number;
   repository: string | null;
+  state: 'open' | 'draft' | 'merged' | 'closed' | null;
 }
 
 export interface CardView {

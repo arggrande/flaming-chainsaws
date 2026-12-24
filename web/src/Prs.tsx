@@ -11,7 +11,7 @@ function PrIcon() {
   );
 }
 
-const label = (pr: PrView): string => `Pull request ${pr.repository ?? ''}#${pr.number}`;
+const label = (pr: PrView): string => `Pull request ${pr.repository ?? ''}#${pr.number}${pr.state ? ` (${pr.state})` : ''}`;
 
 /** Pull requests as small links. With `limit`, the rest are summed up as "+n". */
 export function PrLinks({ prs, limit }: { prs: PrView[]; limit?: number }) {
@@ -21,7 +21,7 @@ export function PrLinks({ prs, limit }: { prs: PrView[]; limit?: number }) {
   return (
     <span className="prs">
       {shown.map((pr) => (
-        <a key={pr.url} className="pr" href={pr.url} target="_blank" rel="noreferrer" title={label(pr)} aria-label={label(pr)} onClick={(e) => e.stopPropagation()}>
+        <a key={pr.url} className={`pr ${pr.state ?? 'unknown'}`} href={pr.url} target="_blank" rel="noreferrer" title={label(pr)} aria-label={label(pr)} onClick={(e) => e.stopPropagation()}>
           <PrIcon />
           {pr.number}
         </a>
