@@ -4,7 +4,13 @@
     {
       "name": "board",
       "runtimeExecutable": "fnm",
-      "runtimeArgs": ["exec", "--using=24", "--", "node", "server/src/main.ts"],
+      "runtimeArgs": [
+        "exec",
+        "--using=24",
+        "--",
+        "node",
+        "server/src/main.ts"
+      ],
       "port": 4317
     },
     {
@@ -16,6 +22,16 @@
         "$env:SESSION_BOARD_HOME = Join-Path (Get-Location) '.tmp/home'; fnm exec --using=24 -- node server/src/main.ts"
       ],
       "port": 4317
+    },
+    {
+      "name": "board-demo",
+      "runtimeExecutable": "pwsh",
+      "runtimeArgs": [
+        "-NoProfile",
+        "-Command",
+        "$env:SESSION_BOARD_HOME = Join-Path (Get-Location) '.tmp/demo'; $env:CLAUDE_CONFIG_DIR = Join-Path (Get-Location) '.tmp/demo-claude'; Remove-Item Env:SESSION_BOARD_JIRA_EMAIL, Env:SESSION_BOARD_JIRA_TOKEN -ErrorAction SilentlyContinue; New-Item -ItemType Directory -Force $env:CLAUDE_CONFIG_DIR | Out-Null; fnm exec --using=24 -- node server/scripts/seed-demo.ts; fnm exec --using=24 -- node server/src/main.ts"
+      ],
+      "port": 4319
     }
   ]
 }
