@@ -1,0 +1,21 @@
+{
+  "version": "0.0.1",
+  "configurations": [
+    {
+      "name": "board",
+      "runtimeExecutable": "fnm",
+      "runtimeArgs": ["exec", "--using=24", "--", "node", "server/src/main.ts"],
+      "port": 4317
+    },
+    {
+      "name": "board-scratch",
+      "runtimeExecutable": "pwsh",
+      "runtimeArgs": [
+        "-NoProfile",
+        "-Command",
+        "$env:SESSION_BOARD_HOME = Join-Path (Get-Location) '.tmp/home'; fnm exec --using=24 -- node server/src/main.ts"
+      ],
+      "port": 4317
+    }
+  ]
+}

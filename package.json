@@ -1,0 +1,21 @@
+{
+  "name": "session-board",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "engines": {
+    "node": ">=24"
+  },
+  "workspaces": [
+    "server",
+    "web"
+  ],
+  "scripts": {
+    "test": "npm test --workspaces --if-present",
+    "typecheck": "npm run typecheck --workspaces --if-present",
+    "build": "npm run build -w web",
+    "start": "npm run build && node server/src/main.ts",
+    "dev:server": "node --watch server/src/main.ts",
+    "dev:web": "npm run dev -w web"
+  }
+}

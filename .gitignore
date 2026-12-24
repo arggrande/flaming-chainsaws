@@ -1,0 +1,8 @@
+node_modules/
+.tmp/
+dist/
+*.log
+.env
+.env.*
+*.db
+*.db-journal
