@@ -1,0 +1,12 @@
+[package]
+name = "flaming-chainsaws"
+version = "0.1.0"
+edition = "2024"
+
+[dependencies]
+eframe = { version = "0.38.1", default-features = false, features = ["glow", "default_fonts", "clipboard", "persistence"] }
+egui_extras = { version = "0.38.1", default-features = false, features = ["svg"] }
+image = { version = "0.25.10", default-features = false, features = ["png"] }
+serde = { version = "1.0.230", features = ["derive"] }
+serde_json = "1.0.157"
+ureq = { version = "3.6.0", default-features = false, features = ["json"] }

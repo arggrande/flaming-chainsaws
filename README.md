@@ -95,6 +95,30 @@ When a session creates or works on a pull request, Claude Code records it in the
 
 The Agent SDK's session list does not carry pull requests, so the server reads the transcript files under `~/.claude/projects` itself (or under `CLAUDE_CONFIG_DIR`, if that is set). It reads every transcript once after start, then only those that change. The records hold no status, so the server asks GitHub for it through the GitHub CLI (`gh api`), and colours each link: green for open, grey for draft, purple for merged, red for closed. It only asks about pull requests on cards, rechecks open and draft ones every 5 minutes and closed ones hourly, and never rechecks a merged one. The board handles no GitHub token itself: it sees what your signed-in `gh` account can see. A pull request it cannot read, or any pull request when `gh` is not installed, is shown as an outline with no colour.
 
+## Native client
+
+`native/` holds a second client: a native window written in Rust with [egui](https://github.com/emilk/egui). It talks to the same server and does what the web client does, so the server has to be running. The web client is unchanged; use either, or both at once.
+
+```powershell
+cd native
+cargo run --release
+```
+
+It connects to `http://127.0.0.1:4317`. To point it somewhere else, pass the address as the first argument or set `FLAMING_CHAINSAWS_URL`:
+
+```powershell
+cargo run --release -- http://127.0.0.1:4318
+```
+
+The filter, the Inbox being open, and chainsaw mode are remembered between runs, separately from the web client's.
+
+Building on Windows needs a linker, which Rust does not bring with it. Either works:
+
+- **MSVC (Rust's default):** install the "Desktop development with C++" workload from the Visual Studio Installer.
+- **GNU:** install MinGW-w64 so that `gcc`, `as` and `dlltool` are on the path (for example `winget install BrechtSanders.WinLibs.POSIX.MSVCRT`), then build with the `stable-x86_64-pc-windows-gnu` toolchain: run `rustup override set stable-x86_64-pc-windows-gnu` in `native/`. The tools rustup installs for that toolchain are not enough on their own: its `dlltool` has no assembler to call.
+
+Setting `FLAMING_CHAINSAWS_SHOT` to a file name makes the client save a picture of its window there and exit, which is how its layout is checked without a person watching; `native/src/shot.rs` describes it.
+
 ## Tests
 
 ```powershell
