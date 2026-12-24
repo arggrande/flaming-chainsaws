@@ -3,7 +3,7 @@ const TONGUE = 'M18.5 19c-2.2 0-2.8-2.2-1.7-3.8.3 1 .9 1 1.1.3-.3-2.2 1.1-3.8 1.
 /** A chainsaw with its bar on fire. Drawn for this project; the saw takes the text colour, the flame its own. */
 export function Logo() {
   return (
-    <svg className="logo" viewBox="0 0 32 32" width="30" height="30" aria-hidden="true">
+    <svg className="logo" viewBox="0 0 32 32" width="40" height="40" aria-hidden="true">
       {/* three flame tongues, behind the bar; the middle one is the tallest */}
       <g fill="#e24b4a">
         <path d={TONGUE} />
