@@ -94,5 +94,5 @@ process.on('SIGINT', shutdown);
 process.on('SIGTERM', shutdown);
 
 const address = await app.listen({ port: cfg.port, host: '127.0.0.1' });
-console.log(`Session board: ${address}`);
+console.log(`Flaming chainsaws: ${address}`);
 console.log(`Sessions indexed: ${store.countSessions()}. Jira: ${jira ? 'configured' : 'not configured (set SESSION_BOARD_JIRA_EMAIL and SESSION_BOARD_JIRA_TOKEN)'}.`);

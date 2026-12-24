@@ -1,4 +1,4 @@
-# Session board
+# Flaming chainsaws
 
 A local sprint board over Claude Code sessions. Work items are cards, cards follow their Jira ticket's status, and each card lists the sessions that belong to it.
 

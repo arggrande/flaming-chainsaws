@@ -107,7 +107,7 @@ export function App() {
   return (
     <div className={`app${inboxOpen ? ' with-inbox' : ''}`}>
       <header className="top">
-        <h1>Session board</h1>
+        <h1>Flaming chainsaws</h1>
         <div className="filter" role="group" aria-label="Filter cards by project">
           <button type="button" className="button" aria-pressed={active.length === 0} onClick={() => setFilter([])}>
             All <span className="count">{allCards.length}</span>
