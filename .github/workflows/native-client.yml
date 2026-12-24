@@ -1,0 +1,88 @@
+# Builds the Rust client (native/) for Windows and publishes it as a GitHub release.
+#
+# Runs when a push to main changes the client or this file, and can also be started by hand
+# from the Actions tab ("Run workflow"). Each run makes its own release, tagged with the
+# client's version from Cargo.toml and the run number, for example native-v0.1.0-build.7.
+name: Native client
+
+on:
+  workflow_dispatch:
+  push:
+    branches: [main]
+    paths:
+      - 'native/**'
+      - '.github/workflows/native-client.yml'
+
+# One release at a time, in the order the pushes arrived.
+concurrency:
+  group: native-client-release
+  cancel-in-progress: false
+
+permissions:
+  contents: read
+
+jobs:
+  build:
+    name: Build and release (Windows x64)
+    runs-on: windows-latest
+    permissions:
+      # Creating a release, and the tag it points at, needs write access to the repository's contents.
+      contents: write
+    defaults:
+      run:
+        shell: pwsh
+        working-directory: native
+    steps:
+      - name: Check out
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      # The hosted Windows runner has Rust with the MSVC toolchain and its linker already installed.
+      # Updating it means the build does not depend on how old the runner image's copy is.
+      - name: Update the toolchain
+        run: |
+          rustup update stable --no-self-update
+          rustup default stable
+          rustc --version --verbose
+          cargo --version
+
+      - name: Test
+        run: cargo test --locked
+
+      - name: Build
+        run: cargo build --release --locked
+
+      - name: Package
+        id: package
+        run: |
+          $version = (cargo metadata --no-deps --format-version 1 --locked | ConvertFrom-Json).packages[0].version
+          $name = "flaming-chainsaws-$version-windows-x64"
+          $stage = Join-Path $env:RUNNER_TEMP $name
+          New-Item -ItemType Directory -Path $stage | Out-Null
+          Copy-Item target/release/flaming-chainsaws.exe $stage
+          Copy-Item ../README.md $stage
+          $zip = Join-Path $env:RUNNER_TEMP "$name.zip"
+          Compress-Archive -Path "$stage/*" -DestinationPath $zip
+          $hash = (Get-FileHash $zip -Algorithm SHA256).Hash.ToLower()
+          "$hash  $name.zip" | Set-Content -Encoding ascii "$zip.sha256"
+          "version=$version" >> $env:GITHUB_OUTPUT
+          "zip=$zip" >> $env:GITHUB_OUTPUT
+
+      - name: Create the release
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
+          VERSION: ${{ steps.package.outputs.version }}
+          ZIP: ${{ steps.package.outputs.zip }}
+          RUN_NUMBER: ${{ github.run_number }}
+          COMMIT: ${{ github.sha }}
+        run: |
+          $tag = "native-v$env:VERSION-build.$env:RUN_NUMBER"
+          $notes = @"
+          The native Windows client, built from commit $env:COMMIT.
+
+          Unzip it and run ``flaming-chainsaws.exe`` while the board server is running. It connects to
+          ``http://127.0.0.1:4317``; pass another address as the first argument to use a different one.
+          "@
+          gh release create $tag $env:ZIP "$env:ZIP.sha256" --target $env:COMMIT --title "Native client $env:VERSION (build $env:RUN_NUMBER)" --notes $notes
