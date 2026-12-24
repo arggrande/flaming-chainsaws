@@ -5,6 +5,7 @@ import { CardDialog } from './CardDialog.tsx';
 import { ago, dateTime } from './format.ts';
 import { Inbox } from './Inbox.tsx';
 import { Logo } from './Logo.tsx';
+import { CogIcon, readChainsawMode, saveChainsawMode, SettingsDialog } from './Settings.tsx';
 import type { BoardView, DescribedCard, JiraState } from './types.ts';
 
 const REFRESH_MS = 15_000;
@@ -43,6 +44,13 @@ export function App() {
   const [inboxOpen, setInboxOpen] = useState(true);
   const [openCard, setOpenCard] = useState<number | null>(null);
   const [filter, setFilterState] = useState(readFilter);
+  const [settingsOpen, setSettingsOpen] = useState(false);
+  const [chainsawMode, setChainsawModeState] = useState(readChainsawMode);
+
+  const setChainsawMode = (on: boolean) => {
+    setChainsawModeState(on);
+    saveChainsawMode(on);
+  };
 
   const setFilter = (values: string[]) => {
     setFilterState(values);
@@ -130,6 +138,9 @@ export function App() {
         <button type="button" className="button" aria-pressed={inboxOpen} onClick={() => setInboxOpen(!inboxOpen)}>
           Inbox <span className="count">{board.inboxCount}</span>
         </button>
+        <button type="button" className="button icon-button" aria-label="Settings" title="Settings" onClick={() => setSettingsOpen(true)}>
+          <CogIcon />
+        </button>
       </header>
 
       {offline && <p className="banner error">Cannot reach the board server. Showing the last data loaded.</p>}
@@ -146,6 +157,7 @@ export function App() {
       <main className="layout">
         <Board
           board={shown}
+          chainsawMode={chainsawMode}
           onOpenCard={setOpenCard}
           onMoveCard={(cardId, columnId) => void run(() => api.updateCard(cardId, { columnId }))}
           onLinkSession={(sessionId, cardId) => void run(() => api.link(sessionId, cardId))}
@@ -153,6 +165,7 @@ export function App() {
         {inboxOpen && <Inbox board={board} version={version} run={run} onOpenCard={setOpenCard} />}
       </main>
 
+      {settingsOpen && <SettingsDialog chainsawMode={chainsawMode} onChainsawMode={setChainsawMode} onClose={() => setSettingsOpen(false)} />}
       {openCard !== null && <CardDialog key={openCard} cardId={openCard} board={board} version={version} run={run} onClose={() => setOpenCard(null)} />}
     </div>
   );

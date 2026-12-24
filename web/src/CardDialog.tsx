@@ -1,5 +1,6 @@
-import { useEffect, useRef, useState, type FormEvent, type MouseEvent } from 'react';
+import { useEffect, useRef, useState, type FormEvent } from 'react';
 import { api } from './api.ts';
+import { useBackdropClose } from './backdrop.ts';
 import { ago, dateTime, sessionLabel, sessionLevel } from './format.ts';
 import { PrLinks } from './Prs.tsx';
 import type { BoardView, CardDetail, SessionView } from './types.ts';
@@ -12,16 +13,9 @@ interface CardDialogProps {
   onClose: () => void;
 }
 
-/** True when the pointer is on the dialog's backdrop, which reports the dialog itself as the target. */
-function isOutside(e: MouseEvent<HTMLDialogElement>): boolean {
-  if (e.target !== e.currentTarget) return false;
-  const box = e.currentTarget.getBoundingClientRect();
-  return e.clientX < box.left || e.clientX > box.right || e.clientY < box.top || e.clientY > box.bottom;
-}
-
 export function CardDialog({ cardId, board, version, run, onClose }: CardDialogProps) {
   const ref = useRef<HTMLDialogElement>(null);
-  const pressedOutside = useRef(false);
+  const backdrop = useBackdropClose(ref);
   const [detail, setDetail] = useState<CardDetail | null>(null);
   const [missing, setMissing] = useState(false);
   const [title, setTitle] = useState('');
@@ -65,15 +59,7 @@ export function CardDialog({ cardId, board, version, run, onClose }: CardDialogP
       className="card-dialog"
       onClose={onClose}
       aria-labelledby="card-dialog-title"
-      // A click on the dimmed area around the card closes it. The press must start there too, so
-      // selecting text and letting go outside the card does not close it.
-      onMouseDown={(e) => {
-        pressedOutside.current = isOutside(e);
-      }}
-      onClick={(e) => {
-        if (pressedOutside.current && isOutside(e)) ref.current?.close();
-        pressedOutside.current = false;
-      }}
+      {...backdrop}
     >
       <button type="button" className="close" aria-label="Close" onClick={() => ref.current?.close()}>
         ×

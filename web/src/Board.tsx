@@ -1,5 +1,5 @@
 import { useState, type DragEvent } from 'react';
-import { ago, sessionLevel } from './format.ts';
+import { ago, sessionCountLabel, sessionLevel } from './format.ts';
 import { PrLinks } from './Prs.tsx';
 import type { BoardView, CardView, ColumnView } from './types.ts';
 
@@ -10,22 +10,24 @@ const carries = (e: DragEvent, mime: string): boolean => e.dataTransfer.types.in
 
 interface BoardProps {
   board: BoardView;
+  /** Count sessions as chainsaws on the cards. */
+  chainsawMode: boolean;
   onOpenCard: (id: number) => void;
   onMoveCard: (cardId: number, columnId: string) => void;
   onLinkSession: (sessionId: string, cardId: number) => void;
 }
 
-export function Board({ board, onOpenCard, onMoveCard, onLinkSession }: BoardProps) {
+export function Board({ board, chainsawMode, onOpenCard, onMoveCard, onLinkSession }: BoardProps) {
   return (
     <div className="board" style={{ gridTemplateColumns: `repeat(${board.columns.length}, minmax(190px, 1fr))` }}>
       {board.columns.map((column) => (
-        <Column key={column.id} column={column} onOpenCard={onOpenCard} onMoveCard={onMoveCard} onLinkSession={onLinkSession} />
+        <Column key={column.id} column={column} chainsawMode={chainsawMode} onOpenCard={onOpenCard} onMoveCard={onMoveCard} onLinkSession={onLinkSession} />
       ))}
     </div>
   );
 }
 
-function Column({ column, onOpenCard, onMoveCard, onLinkSession }: Omit<BoardProps, 'board'> & { column: ColumnView }) {
+function Column({ column, chainsawMode, onOpenCard, onMoveCard, onLinkSession }: Omit<BoardProps, 'board'> & { column: ColumnView }) {
   const [over, setOver] = useState(false);
   return (
     <section
@@ -54,7 +56,7 @@ function Column({ column, onOpenCard, onMoveCard, onLinkSession }: Omit<BoardPro
       </header>
       <ul className="cards">
         {column.cards.map((card) => (
-          <CardTile key={card.id} card={card} onOpen={() => onOpenCard(card.id)} onLinkSession={onLinkSession} />
+          <CardTile key={card.id} card={card} chainsawMode={chainsawMode} onOpen={() => onOpenCard(card.id)} onLinkSession={onLinkSession} />
         ))}
         {column.cards.length === 0 && <li className="empty">Nothing here</li>}
       </ul>
@@ -62,7 +64,7 @@ function Column({ column, onOpenCard, onMoveCard, onLinkSession }: Omit<BoardPro
   );
 }
 
-function CardTile({ card, onOpen, onLinkSession }: { card: CardView; onOpen: () => void; onLinkSession: (sessionId: string, cardId: number) => void }) {
+function CardTile({ card, chainsawMode, onOpen, onLinkSession }: { card: CardView; chainsawMode: boolean; onOpen: () => void; onLinkSession: (sessionId: string, cardId: number) => void }) {
   const [over, setOver] = useState(false);
   const canDrag = !card.followsJira;
   return (
@@ -110,7 +112,7 @@ function CardTile({ card, onOpen, onLinkSession }: { card: CardView; onOpen: () 
         <span className="card-foot">
           <span className="card-counts">
             <span className={`sessions ${sessionLevel(card.sessionCount)}`}>
-              {card.sessionCount} {card.sessionCount === 1 ? 'session' : 'sessions'}
+              {sessionCountLabel(card.sessionCount, chainsawMode)}
             </span>
             <PrLinks prs={card.prs} limit={3} />
           </span>

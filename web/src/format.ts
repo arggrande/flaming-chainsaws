@@ -27,5 +27,11 @@ export function shortPath(path: string | null): string {
 export const sessionLevel = (count: number): 'none' | 'low' | 'mid' | 'high' =>
   count >= 8 ? 'high' : count >= 4 ? 'mid' : count >= 1 ? 'low' : 'none';
 
+/** The text of a card's session badge. In chainsaw mode each session is a chainsaw. */
+export function sessionCountLabel(count: number, chainsawMode: boolean): string {
+  const noun = chainsawMode ? 'chainsaw' : 'session';
+  return `${count} ${count === 1 ? noun : `${noun}s`}`;
+}
+
 export const sessionLabel = (s: { title: string | null; firstPrompt: string | null; sessionId: string }): string =>
   s.title?.trim() || s.firstPrompt?.trim() || s.sessionId;
