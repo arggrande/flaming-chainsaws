@@ -20,12 +20,13 @@ fn main() -> eframe::Result {
     let base = std::env::args().nth(1).or_else(|| std::env::var("FLAMING_CHAINSAWS_URL").ok()).unwrap_or_else(|| DEFAULT_URL.to_owned());
     let api = api::Api::new(&base);
 
-    let options = eframe::NativeOptions {
-        viewport: egui::ViewportBuilder::default()
-            .with_title(format!("Flaming chainsaws — {}", api.base()))
-            .with_inner_size([1440.0, 900.0])
-            .with_min_inner_size([720.0, 480.0]),
-        ..Default::default()
-    };
+    let mut viewport = egui::ViewportBuilder::default()
+        .with_title(format!("Flaming chainsaws — {}", api.base()))
+        .with_inner_size([1440.0, 900.0])
+        .with_min_inner_size([720.0, 480.0]);
+    if let Some(icon) = widgets::window_icon() {
+        viewport = viewport.with_icon(icon);
+    }
+    let options = eframe::NativeOptions { viewport, ..Default::default() };
     eframe::run_native("flaming-chainsaws", options, Box::new(move |cc| Ok(Box::new(app::App::new(cc, api, shot::Shot::from_env())))))
 }

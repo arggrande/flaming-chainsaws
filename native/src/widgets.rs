@@ -25,6 +25,28 @@ pub fn logo(p: &Palette) -> Image<'static> {
     Image::from_bytes(uri, *bytes)
 }
 
+/// The window's icon: the logo on a dark rounded tile, so it reads on light and dark taskbars alike.
+pub fn window_icon() -> Option<egui::IconData> {
+    use resvg::{tiny_skia, usvg};
+
+    const SIZE: u32 = 256;
+    // Shrinks the logo to leave a margin inside the tile, keeping it mirrored as in the top bar.
+    let svg = LOGO_SVG
+        .replace(
+            r#"<g transform="translate(32 0) scale(-1 1)">"#,
+            r##"<rect width="32" height="32" rx="7" fill="#282e33"/><g transform="translate(29.44 3.8) scale(-0.84 0.84)">"##,
+        )
+        .replace("SAW", "#dee4ea")
+        .replace("HOLE", "#282e33");
+    let tree = usvg::Tree::from_str(&svg, &usvg::Options::default()).ok()?;
+    let mut pixmap = tiny_skia::Pixmap::new(SIZE, SIZE)?;
+    let scale = SIZE as f32 / tree.size().width();
+    resvg::render(&tree, tiny_skia::Transform::from_scale(scale, scale), &mut pixmap.as_mut());
+    // The renderer's pixels have colour multiplied by alpha; the window system wants them separate.
+    let rgba = pixmap.pixels().iter().flat_map(|px| { let c = px.demultiply(); [c.red(), c.green(), c.blue(), c.alpha()] }).collect();
+    Some(egui::IconData { rgba, width: SIZE, height: SIZE })
+}
+
 pub fn cog_icon(tint: Color32) -> Image<'static> {
     Image::from_bytes("bytes://cog.svg", COG_SVG).tint(tint).fit_to_exact_size(vec2(16.0, 16.0))
 }
@@ -122,6 +144,20 @@ pub fn open_external(url: &str) {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn window_icon_is_a_filled_square() {
+        let icon = window_icon().expect("the logo renders");
+        assert_eq!((icon.width, icon.height), (256, 256));
+        assert_eq!(icon.rgba.len(), 256 * 256 * 4);
+        let pixel = |x: usize, y: usize| &icon.rgba[(y * 256 + x) * 4..(y * 256 + x) * 4 + 4];
+        assert_eq!(pixel(0, 0)[3], 0, "the corner is outside the rounded tile");
+        assert_eq!(pixel(128, 250), [0x28, 0x2e, 0x33, 255], "the bottom edge is plain tile");
+        // To look at it: FLAMING_CHAINSAWS_ICON_OUT=icon.png cargo test window_icon
+        if let Some(path) = std::env::var_os("FLAMING_CHAINSAWS_ICON_OUT") {
+            image::save_buffer(path, &icon.rgba, 256, 256, image::ColorType::Rgba8).expect("the icon saves");
+        }
+    }
 
     #[test]
     fn ago_steps_through_minutes_hours_and_days() {

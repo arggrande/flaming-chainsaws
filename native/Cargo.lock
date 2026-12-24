@@ -722,6 +722,7 @@ dependencies = [
  "eframe",
  "egui_extras",
  "image",
+ "resvg",
  "serde",
  "serde_json",
  "ureq",
